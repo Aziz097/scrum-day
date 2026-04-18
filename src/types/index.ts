@@ -17,12 +17,12 @@ export type Category = 'Work' | 'Personal' | 'Health' | 'Learning' | 'Shopping' 
 export const CATEGORIES: Category[] = ['Work', 'Personal', 'Health', 'Learning', 'Shopping', 'Meeting'];
 
 export const CATEGORY_COLORS: Record<Category, string> = {
-  Work: '#5E6AD2',
-  Personal: '#D4FF00',
-  Health: '#00F0FF',
-  Learning: '#FF0055',
-  Shopping: '#FF9900',
-  Meeting: '#B026FF',
+  Work:     '#4D9EFF',
+  Personal: '#FF6EC7',
+  Health:   '#4ADE80',
+  Learning: '#B66DFF',
+  Shopping: '#FFB830',
+  Meeting:  '#00F5D4',
 };
 
 export const DEFAULT_GAP = 30;

@@ -13,14 +13,14 @@ export async function GET(request: NextRequest) {
     let query: Record<string, unknown> = {};
     
     if (date) {
-      const targetDate = new Date(date);
-      const nextDate = new Date(targetDate);
-      nextDate.setDate(nextDate.getDate() + 1);
+      const [year, month, day] = date.split('-').map(Number);
+      const targetDate = new Date(year, month - 1, day, 7, 0, 0);
+      const nextDate = new Date(year, month - 1, day + 1, 7, 0, 0);
       
       query = {
         start_plan: {
-          $gte: new Date(targetDate.setHours(0, 0, 0, 0)),
-          $lt: new Date(nextDate.setHours(0, 0, 0, 0)),
+          $gte: targetDate,
+          $lt: nextDate,
         },
       };
     }

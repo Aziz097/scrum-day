@@ -3,11 +3,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, LayoutGrid, ChevronLeft, ChevronRight, Activity, Trash2, CheckCircle2 } from 'lucide-react';
+import { Plus, LayoutGrid, ChevronLeft, ChevronRight, Target, Sparkles } from 'lucide-react';
 import Timeline from '@/components/Timeline';
 import TaskModal from '@/components/TaskModal';
 import { ITask } from '@/types';
 import { cn } from '@/lib/utils';
+
+const itemVariants = {
+  hidden:  { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' as const } },
+};
 
 export default function Home() {
   const [tasks, setTasks] = useState<ITask[]>([]);
@@ -17,6 +22,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchTasks = useCallback(async () => {
+    setIsLoading(true);
     try {
       const dateStr = selectedDate.toISOString().split('T')[0];
       const res = await fetch(`/api/tasks?date=${dateStr}`);
@@ -71,9 +77,7 @@ export default function Home() {
 
   const handleDeleteTask = async (taskId: string) => {
     try {
-      await fetch(`/api/tasks/${taskId}`, {
-        method: 'DELETE',
-      });
+      await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
       setIsModalOpen(false);
       setSelectedTask(null);
       fetchTasks();
@@ -87,160 +91,297 @@ export default function Home() {
     setIsModalOpen(true);
   };
 
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: '2-digit',
-    }).toUpperCase();
+  const navigateDate = (delta: number) => {
+    const d = new Date(selectedDate);
+    d.setDate(d.getDate() + delta);
+    setSelectedDate(d);
   };
 
-  const completedTasks = tasks.filter(t => t.status === 'Done');
+  const isToday = (date: Date) => date.toDateString() === new Date().toDateString();
+
+  const formatGreeting = () => {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+  const formatDayNum = (date: Date) =>
+    date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  const completedCount = tasks.filter(t => t.status === 'Done').length;
+  const totalCount = tasks.length;
+  const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const inProgressTask = tasks.find(t => t.status === 'In Progress');
 
   return (
-    <div className="h-full flex flex-col relative overflow-hidden bg-base-100">
-      {/* Decorative Grid Lines */}
-      <div className="pointer-events-none absolute inset-0 flex justify-between z-0 px-4 opacity-5">
-        <div className="w-[1px] h-full bg-white" />
-        <div className="w-[1px] h-full bg-white" />
-        <div className="w-[1px] h-full bg-white" />
-        <div className="w-[1px] h-full bg-white" />
-      </div>
+    <div
+      className="h-full flex flex-col relative overflow-hidden"
+      style={{ background: 'var(--color-midnight-950)' }}
+    >
+      {/* Ambient BG */}
+      <div className="grid-background" />
+      <div
+        className="glow-orb w-64 h-64 top-[-80px] left-[-40px] opacity-30"
+        style={{ background: 'radial-gradient(circle, rgba(0,245,212,0.18) 0%, transparent 70%)' }}
+      />
+      <div
+        className="glow-orb w-48 h-48 bottom-24 right-[-24px] opacity-20"
+        style={{ background: 'radial-gradient(circle, rgba(182,109,255,0.2) 0%, transparent 70%)' }}
+      />
 
-      <header className="z-10 bg-base-0/80 backdrop-blur-xl border-b border-white/10 px-4 py-4 pt-safe-top">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <Activity className="text-accent-primary animate-pulse-slow w-4 h-4" />
-              <h1 className="text-xl font-bold uppercase tracking-widest text-white leading-none">
-                SPRINT<span className="text-white/40">/FLOW</span>
-              </h1>
-            </div>
-            <div className="text-[9px] font-mono text-accent-primary tracking-widest mt-1 ml-6 uppercase">
-              Tactical Scheduler &middot; Node.JS
-            </div>
+      {/* ── Header ── */}
+      <header className="relative z-10 px-5 pt-5 pb-3 flex-none">
+        <motion.div initial="hidden" animate="visible" variants={itemVariants} className="flex items-start justify-between mb-4">
+          {/* Brand + greeting */}
+          <div>
+            <p className="label-text mb-1" style={{ color: 'var(--color-neon-cyan)' }}>
+              {formatGreeting()}
+            </p>
+            <h1
+              className="display-heading"
+              style={{ fontSize: '28px', color: 'var(--color-void-100)' }}
+            >
+              SPRINT<span style={{ color: 'var(--color-neon-cyan)' }}>/</span>
+              <span style={{ color: 'var(--color-void-400)' }}>FLOW</span>
+            </h1>
           </div>
-          
-          <Link
-            href="/history"
-            className="flex items-center justify-center p-2 rounded bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors border border-white/5"
-          >
-            <LayoutGrid size={18} />
-          </Link>
-        </div>
 
-        <div className="flex items-center justify-between font-mono">
+          {/* Nav icons */}
+          <div className="flex items-center gap-2 pt-1">
+            <Link
+              href="/history"
+              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all"
+              style={{
+                background: 'rgba(255,255,255,0.05)',
+                border: '1px solid rgba(255,255,255,0.08)',
+              }}
+            >
+              <LayoutGrid size={17} style={{ color: 'var(--color-void-300)' }} />
+            </Link>
+          </div>
+        </motion.div>
+
+        {/* Date picker */}
+        <motion.div initial="hidden" animate="visible" variants={itemVariants} style={{ transitionDelay: '60ms' }} className="flex items-center gap-2 mb-4">
           <button
-            onClick={() => setSelectedDate(new Date(selectedDate.setDate(selectedDate.getDate() - 1)))}
-            className="w-10 h-10 flex items-center justify-center rounded bg-white/5 border border-white/10 hover:bg-white/10 text-white/70"
+            onClick={() => navigateDate(-1)}
+            className="w-9 h-9 rounded-lg flex items-center justify-center transition-all active:scale-95"
+            style={{
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              color: 'var(--color-void-400)',
+            }}
           >
             <ChevronLeft size={16} />
           </button>
-          
+
           <button
             onClick={() => setSelectedDate(new Date())}
-            className="px-4 h-10 flex items-center justify-center rounded bg-accent-primary/10 border border-accent-primary/20 text-accent-primary font-bold text-xs tracking-widest hover:bg-accent-primary/20"
+            className={cn(
+              'flex-1 h-9 rounded-lg font-mono font-bold text-[11px] tracking-wider transition-all active:scale-[0.98] uppercase',
+            )}
+            style={isToday(selectedDate) ? {
+              background: 'var(--color-neon-cyan)',
+              color: 'var(--color-midnight-950)',
+              boxShadow: '0 0 20px rgba(0,245,212,0.35)',
+            } : {
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              color: 'var(--color-void-200)',
+            }}
           >
             {formatDate(selectedDate)}
+            {isToday(selectedDate) && <span className="ml-1.5 opacity-70">●</span>}
           </button>
 
           <button
-            onClick={() => setSelectedDate(new Date(selectedDate.setDate(selectedDate.getDate() + 1)))}
-            className="w-10 h-10 flex items-center justify-center rounded bg-white/5 border border-white/10 hover:bg-white/10 text-white/70"
+            onClick={() => navigateDate(1)}
+            className="w-9 h-9 rounded-lg flex items-center justify-center transition-all active:scale-95"
+            style={{
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              color: 'var(--color-void-400)',
+            }}
           >
             <ChevronRight size={16} />
           </button>
-        </div>
+        </motion.div>
+
+        {/* Progress strip */}
+        <AnimatePresence>
+          {!isLoading && totalCount > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-3"
+            >
+              <div className="progress-track flex-1">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="font-mono font-bold shrink-0" style={{ fontSize: '10px', color: 'var(--color-void-400)', letterSpacing: '0.05em' }}>
+                <span style={{ color: completedCount > 0 ? 'var(--color-neon-lime)' : 'var(--color-void-400)' }}>
+                  {completedCount}
+                </span>
+                /{totalCount}
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Active task banner */}
+        <AnimatePresence>
+          {inProgressTask && (
+            <motion.div
+              initial={{ opacity: 0, height: 0, marginTop: 0 }}
+              animate={{ opacity: 1, height: 'auto', marginTop: 10 }}
+              exit={{ opacity: 0, height: 0, marginTop: 0 }}
+              className="overflow-hidden"
+            >
+              <div
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
+                style={{
+                  background: 'rgba(0,245,212,0.07)',
+                  border: '1px solid rgba(0,245,212,0.2)',
+                }}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{
+                    background: 'var(--color-neon-cyan)',
+                    boxShadow: '0 0 8px var(--color-neon-cyan)',
+                    animation: 'pulseGlow 2s ease-in-out infinite',
+                  }}
+                />
+                <span className="flex-1 text-xs font-medium truncate" style={{ color: 'var(--color-void-100)' }}>
+                  {inProgressTask.title}
+                </span>
+                <span className="label-text shrink-0" style={{ color: 'var(--color-neon-cyan)' }}>
+                  In Progress
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main className="flex-1 flex flex-col overflow-hidden relative z-10 pb-env-bottom">
+      {/* Divider */}
+      <div
+        className="mx-5 flex-none"
+        style={{ height: '1px', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent)' }}
+      />
+
+      {/* ── Main ── */}
+      <main className="flex-1 flex flex-col overflow-hidden relative z-10">
         {isLoading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-              <div className="w-10 h-10 border-[3px] border-accent-primary/20 border-t-accent-primary rounded-full animate-spin" />
-              <p className="font-mono text-xs text-accent-primary tracking-widest uppercase">Syncing</p>
+          <motion.div
+            initial="hidden" animate="visible" variants={itemVariants}
+            className="flex-1 flex flex-col items-center justify-center gap-4"
+          >
+            <div
+              className="w-14 h-14 rounded-2xl shimmer flex items-center justify-center"
+              style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+            >
+              <Sparkles size={20} style={{ color: 'var(--color-neon-cyan)', opacity: 0.7 }} />
             </div>
-          </div>
+            <p className="label-text" style={{ color: 'var(--color-void-500)' }}>Syncing</p>
+          </motion.div>
         ) : tasks.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-            <div className="w-20 h-20 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6">
-              <Activity className="w-8 h-8 text-white/30" />
-            </div>
-            <h2 className="text-xl font-bold text-white mb-2 uppercase tracking-wide">Area Clear</h2>
-            <p className="font-mono text-xs text-white/40 mb-8 max-w-xs">
-              NO DIRECTIVES FOUND FOR THE SELECTED TIMEFRAME. INITIALIZE A NEW PROTOCOL.
+          <motion.div
+            initial="hidden" animate="visible" variants={itemVariants}
+            className="flex-1 flex flex-col items-center justify-center text-center px-8"
+          >
+            <motion.div
+              animate={{ y: [0, -6, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+              className="w-24 h-24 rounded-2xl mb-6 flex items-center justify-center"
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+              }}
+            >
+              <Target size={32} style={{ color: 'var(--color-void-500)' }} />
+            </motion.div>
+            <h2
+              className="display-heading mb-2"
+              style={{ fontSize: '22px', color: 'var(--color-void-100)' }}
+            >
+              Clear Schedule
+            </h2>
+            <p className="mb-7 max-w-xs text-sm leading-relaxed" style={{ color: 'var(--color-void-400)' }}>
+              {isToday(selectedDate)
+                ? 'Your day is open. Plan it before it plans you.'
+                : `Nothing scheduled for ${formatDayNum(selectedDate)}.`}
             </p>
             <button
-              onClick={() => {
-                setSelectedTask(null);
-                setIsModalOpen(true);
-              }}
-              className="px-8 py-4 bg-white text-black font-bold text-xs tracking-widest rounded transition-all hover:bg-accent-primary hover:text-white uppercase"
+              onClick={() => { setSelectedTask(null); setIsModalOpen(true); }}
+              className="neon-button px-8 py-3 rounded-xl text-xs"
             >
-              Initialize Directive
+              + Add Task
             </button>
-          </div>
+          </motion.div>
         ) : (
-          <div className="flex-1 overflow-hidden flex flex-col">
+          <motion.div initial="hidden" animate="visible" variants={itemVariants} className="flex-1 overflow-hidden">
             <Timeline
               tasks={tasks}
               onTaskClick={handleTaskClick}
               onCompleteTask={handleCompleteTask}
             />
-            {/* Completed Tasks Quick Bar */}
-            {completedTasks.length > 0 && (
-              <div className="flex-none p-4 glass-panel border-t border-white/10 h-24 overflow-x-auto hide-scroll flex items-center gap-2">
-                <div className="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-accent-neon/10 border border-accent-neon/20 mr-2">
-                  <CheckCircle2 size={16} className="text-accent-neon" />
-                </div>
-                {completedTasks.map(task => (
-                  <div key={task._id} className="shrink-0 px-3 py-2 rounded bg-white/5 border border-white/5 flex flex-col justify-center max-w-[120px]">
-                    <span className="text-[10px] uppercase font-bold text-white/70 truncate">{task.title}</span>
-                    <span className="text-[8px] font-mono text-white/40">COMPLETED</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          </motion.div>
         )}
       </main>
 
-      {/* Futuristic FAB */}
-      <div className="fixed bottom-safe right-4 z-30 mb-safe-bottom" style={{ paddingBottom: 'env(safe-area-inset-bottom, 24px)'}}>
-        <button
-          onClick={() => {
-            setSelectedTask(null);
-            setIsModalOpen(true);
-          }}
-          className="group relative flex items-center justify-center w-14 h-14 bg-accent-primary text-white rounded overflow-hidden shadow-[0_0_20px_rgba(94,106,210,0.4)]"
-        >
-          <div className="absolute inset-0 border border-white/40 opacity-0 group-hover:opacity-100 transition-opacity" />
-          <Plus size={24} className="stroke-[3] relative z-10 group-hover:rotate-90 transition-transform duration-300" />
-        </button>
-      </div>
+      {/* ── FAB ── */}
+      <motion.button
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.2, duration: 0.35, ease: 'easeOut' }}
+        onClick={() => { setSelectedTask(null); setIsModalOpen(true); }}
+        className="fab"
+        whileTap={{ scale: 0.93 }}
+      >
+        <Plus size={22} strokeWidth={2.5} />
+      </motion.button>
 
+      {/* Task modal */}
       <TaskModal
         isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedTask(null);
-        }}
+        onClose={() => { setIsModalOpen(false); setSelectedTask(null); }}
         onSave={handleSaveTask}
+        onDelete={handleDeleteTask}
         task={selectedTask}
       />
 
-      {/* Delete task button layered over the modal if editing */}
-      {selectedTask && isModalOpen && (
-        <div className="fixed top-6 right-16 z-50">
-          <button
-            onClick={() => handleDeleteTask(selectedTask._id)}
-            className="flex items-center gap-1 px-3 py-1.5 bg-accent-danger/20 hover:bg-accent-danger/40 border border-accent-danger text-accent-danger text-[10px] tracking-widest font-mono rounded"
+      {/* Delete button when editing */}
+      <AnimatePresence>
+        {selectedTask && isModalOpen && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            className="fixed top-5 right-5 z-50"
           >
-            <Trash2 size={14} />
-            <span className="uppercase">PURGE</span>
-          </button>
-        </div>
-      )}
+            <button
+              onClick={() => handleDeleteTask(selectedTask._id)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold transition-all"
+              style={{
+                background: 'rgba(255, 45, 120, 0.1)',
+                border: '1px solid rgba(255, 45, 120, 0.3)',
+                color: 'var(--color-neon-magenta)',
+              }}
+            >
+              Delete
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

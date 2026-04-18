@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sprintflow-v2';
+const CACHE_NAME = 'sprintflow-v4';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -32,7 +32,9 @@ self.addEventListener('fetch', (event) => {
   // Skip caching for unsupported schemes
   const url = new URL(event.request.url);
   if (!url.protocol.startsWith('http')) return;
-  
+  // Never cache Next.js internals — dev chunks, HMR, and RSC payloads
+  if (url.pathname.startsWith('/_next/')) return;
+
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
